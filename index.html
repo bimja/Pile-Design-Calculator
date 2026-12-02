@@ -48,7 +48,7 @@
       <div class="no-print">
         <h1>🌊 Coastal Home Pile Design Calculator</h1>
         <p style="text-align:center; font-style:italic;">Preliminary tool for elevated coastal homes • Galveston, TX coast defaults • Based on Broms lateral method (TPC Manual §7.2, sand &amp; clay) + ASD stresses</p>
-        <p id="toolVersion" style="text-align:center; font-size:0.8em; color:#666;">Version 2026-11-19 (installation method, TPC Broms FS 2.5)</p>
+        <p id="toolVersion" style="text-align:center; font-size:0.8em; color:#666;">Version 2026-12-02 (ACIP auger-cast optimizer, DFI ACIP Manual)</p>
         
         <h2>Input Parameters</h2>
         
@@ -231,10 +231,12 @@
                         <option value="pilot">Pre-drilled pilot hole, then driven</option>
                         <option value="augerSand">Augered, sand / native backfill ("sand-packed")</option>
                         <option value="augerConcrete">Augered, concrete / grout backfill</option>
+                        <option value="acip">Augered cast-in-place (ACIP / auger-cast grout pile) — round only</option>
                     </select></div>
                 <div class="instPilot"><label>Pilot hole diameter (in)</label><input type="number" id="instPilotD" value="10" step="1"></div>
                 <div class="instPilot"><label>Pilot hole depth below grade (ft)</label><input type="number" id="instPilotDepth" value="9" step="0.5"></div>
                 <div class="instConc"><label>Augered hole diameter (in; min = pile diagonal + 4")</label><input type="number" id="instHoleD" value="24" step="1"></div>
+                <div class="instAcip"><label>ACIP auger diameter tolerance (% under nominal; DFI §2.2.1 max 3%) — pile d = auger diameter, round</label><input type="number" id="instTol" value="3" step="0.5"></div>
             </div>
             <div id="instWarn" style="font-size:0.85em;color:#b00;"></div>
             <details id="instAdv"><summary style="cursor:pointer;font-weight:bold">Installation factors (advanced — editable)</summary>
@@ -313,6 +315,55 @@
             </div>
         </details>
         
+        <details id="acipPanel">
+            <summary>Auger-Cast (ACIP) Pile Optimizer — augered cast-in-place grout piles, round (DFI ACIP Manual 1990)</summary>
+            <p style="font-size:0.85em;">Stand-alone optimizer: picks the diameter, length and reinforcing with the lowest cost (or grout volume) that meets compression, uplift, steel tension, grout/steel axial stress, lateral (Broms), flexure and test-pile checks. Loads are service (ASD) per pile. ACIP piles are round only. The result prints on the calc sheet. Soil layers: one per line <code>top_ft, bottom_ft, clay|sand, su_psf|φ_deg, γ_pcf</code> (depths below grade).</p>
+            <div class="grid2">
+                <div><label>Compression P, service (kips)</label><input type="number" id="acipP" value="10" step="0.1"></div>
+                <div><label>Minimum dead load on pile PD,min (kips; resists uplift)</label><input type="number" id="acipPD" value="4" step="0.1"></div>
+                <div><label>Applied uplift T, service (kips)</label><input type="number" id="acipT" value="0" step="0.1"></div>
+                <div><label>Uplift is from wind / seismic (IBC 1810.3.3.1.5: FS 2, steel 0.5fy ≤ 40 ksi)</label><select id="acipWind"><option value="no" selected>No (FS 3, 0.5fy ≤ 30 ksi)</option><option value="yes">Yes</option></select></div>
+                <div><label>Lateral H at pile head, service (kips)</label><input type="number" id="acipH" value="0.5" step="0.05"></div>
+                <div><label>Height of H above grade e (ft)</label><input type="number" id="acipE" value="2" step="0.1"></div>
+                <div><label>Head moment M0, service (k-ft)</label><input type="number" id="acipM0" value="0" step="0.1"></div>
+                <div><label>Pile cut-off above grade (ft; &gt; 0 adds DFI §3.7 sleeve)</label><input type="number" id="acipStick" value="0" step="0.1"></div>
+            </div>
+            <label>Soil layers</label>
+            <textarea id="acipLayers" rows="4" style="width:100%;font-family:monospace">0,40,sand,30,110</textarea>
+            <div class="grid2">
+                <div><label>Groundwater depth (ft)</label><input type="number" id="acipDw" value="5" step="0.5"></div>
+                <div><label>No skin friction above depth (ft; fill, desiccation / active zone)</label><input type="number" id="acipZex" value="0" step="0.5"></div>
+                <div><label>Expansive clay: swell (active) zone depth Za (ft; 0 = none)</label><input type="number" id="acipZswell" value="0" step="0.5"></div>
+                <div><label>Swell uplift grip on pile in Za (psf)</label><input type="number" id="acipFup" value="0" step="50"></div>
+                <div><label>Ignore lateral soil resistance above (ft)</label><input type="number" id="acipLatIgn" value="0" step="0.5"></div>
+                <div><label>Clay α</label><select id="acipAlpha"><option value="gec10" selected>FHWA GEC-10 (0.55, reduced for su/pa &gt; 1.5)</option><option value="fixed">Fixed value →</option></select></div>
+                <div><label>Fixed α</label><input type="number" id="acipAlphaFix" value="0.55" step="0.05"></div>
+                <div><label>Exclude bottom 1D skin in clay (GEC-10)</label><select id="acipExcl1D"><option value="yes" selected>Yes</option><option value="no">No</option></select></div>
+                <div><label>Sand K (β = K tanφ; augered ≈ K0 0.5)</label><input type="number" id="acipK" value="0.5" step="0.05"></div>
+                <div><label>Sand end bearing × API Nq (bored ≈ 1/3)</label><input type="number" id="acipNqF" value="0.3333" step="0.05"></div>
+                <div><label>FS side / FS base</label><div style="display:flex;gap:6px"><input type="number" id="acipFSs" value="2.0" step="0.1"><input type="number" id="acipFSb" value="3.0" step="0.1"></div></div>
+                <div><label>FS uplift (IBC 1810.3.3.1.5: 3 by analysis) / dead-load factor</label><div style="display:flex;gap:6px"><input type="number" id="acipFSup" value="3.0" step="0.1"><input type="number" id="acipKD" value="0.6" step="0.05"></div></div>
+                <div><label>FS lateral (Broms)</label><input type="number" id="acipFSlat" value="2.5" step="0.1"></div>
+                <div><label>Grout f'c, 28-day (psi; DFI §2.1.7)</label><input type="number" id="acipFc" value="4000" step="250"></div>
+                <div><label>Auger diameter tolerance (% under nominal; DFI §2.2.1 max 3)</label><input type="number" id="acipTol" value="3" step="0.5"></div>
+                <div><label>Cage clear cover (in; DFI 3")</label><input type="number" id="acipCover" value="3" step="0.5"></div>
+                <div><label>Grout unit weight (pcf)</label><input type="number" id="acipGc" value="140" step="5"></div>
+                <div><label>Mislocation (in; DFI §3.1 / IBC 1810.3.1.3: 3)</label><input type="number" id="acipMisloc" value="3" step="0.5"></div>
+                <div><label>Mislocation moment resisted by</label><select id="acipMislocTo"><option value="cap" selected>Cap / superstructure</option><option value="pile">Pile (single pile, unrestrained head)</option></select></div>
+                <div><label>Diameter candidates (in)</label><input type="text" id="acipDiams" value="12,14,16,18,20,24"></div>
+                <div><label>Length min / max / step (ft)</label><div style="display:flex;gap:6px"><input type="number" id="acipLmin" value="10" step="1"><input type="number" id="acipLmax" value="60" step="1"><input type="number" id="acipLstep" value="1" step="0.5"></div></div>
+                <div><label>Pile spacing c/c (ft; for DFI §3.2 sequencing)</label><input type="number" id="acipSpacing" value="0" step="0.5"></div>
+                <div><label>Adjacent-pile zone (× D) / wait (h) (DFI §3.2: 3–4 D; 4, 12 or 24 h)</label><div style="display:flex;gap:6px"><input type="number" id="acipAdjK" value="4" step="0.5"><input type="number" id="acipAdjHrs" value="12" step="1"></div></div>
+                <div><label>Max L/D (IBC 1810.3.5.2.2: 30; higher only with RDP supervision — DFI: &gt; 50 common)</label><input type="number" id="acipLDmax" value="30" step="5"></div>
+                <div><label>Objective</label><select id="acipObj"><option value="cost" selected>Minimum cost per pile</option><option value="volume">Minimum grout volume</option></select></div>
+                <div><label>Grout factor (DFI §3.5.6: ≥ 1.15 × theoretical)</label><input type="number" id="acipGF" value="1.15" step="0.05" min="1.15"></div>
+                <div><label>Unit costs: grout $/cy · drilling $/LF per inch dia · steel $/lb</label><div style="display:flex;gap:6px"><input type="number" id="acipCgrout" value="250" step="10"><input type="number" id="acipCdrill" value="1.5" step="0.1"><input type="number" id="acipCsteel" value="1.5" step="0.1"></div></div>
+                <div><label>Per-pile setup $ · top sleeve $ · no. of piles · mobilization $</label><div style="display:flex;gap:6px"><input type="number" id="acipCsetup" value="150" step="10"><input type="number" id="acipCsleeve" value="60" step="10"><input type="number" id="acipN" value="1" step="1"><input type="number" id="acipCmob" value="10000" step="500"></div></div>
+            </div>
+            <button type="button" onclick="runACIP()" style="background:#2a6;">Optimize ACIP pile</button>
+            <div id="acipOut"></div>
+        </details>
+
         <button onclick="calculate()">Calculate Design</button>
         <button onclick="window.print()" style="background:#555;">🖨 Print Calc Sheet</button>
       </div>
@@ -327,6 +378,7 @@
             • Tributary loads are per pile. The optional Building Wind Helper fills the per-pile wind share Wh, overturning axial Wot and pile qz (ASCE 7-22 directional); manual entry still works.<br>
             • Lateral capacity uses Broms (1964) per Timber Pile Design &amp; Construction Manual §7.2: short / long pile in sand or clay; top condition per input (free, braced to grade, or sway frame).<br>
             • Installation method (driven, pilot hole then driven, augered sand-packed, augered concrete) adjusts skin friction, end bearing and lateral soil resistance by editable factors; it is printed on the calc sheet.<br>
+            • Auger-cast (ACIP) piles: installation option "Augered cast-in-place" (round only) plus the ACIP Optimizer panel (diameter, length, reinforcing at minimum cost or grout volume), with DFI ACIP Manual (1990) construction/QA requirements printed on the calc sheet. The DFI manual has no capacity equations — capacity uses FHWA GEC-10 (clay) and the tool's augered β method (sand).<br>
             • Structural check: combined axial + bending (ASD).<br>
             • Timber: Wet service values.<br>
             • Concrete: Preliminary ASD (Fc ≈ 0.33 f'c, Fb conservative). For reinforced piles, consult engineer.<br>
@@ -337,7 +389,7 @@
     </div>
 
     <script>
-        const TOOL_VERSION = '2026-11-19 (installation method, TPC Broms FS 2.5)';
+        const TOOL_VERSION = '2026-12-02 (ACIP auger-cast optimizer, DFI ACIP Manual)';
         function togglePileOptions() {
             const pileType = document.getElementById('pileType').value;
             const shapeEl = document.getElementById('shape');
@@ -353,6 +405,11 @@
             const m = el.value;
             document.querySelectorAll('.instPilot').forEach(e => e.style.display = m === 'pilot' ? 'block' : 'none');
             document.querySelectorAll('.instConc').forEach(e => e.style.display = m === 'augerConcrete' ? 'block' : 'none');
+            document.querySelectorAll('.instAcip').forEach(e => e.style.display = m === 'acip' ? 'block' : 'none');
+            // ACIP piles are round grout columns: force concrete + round, disable the square option
+            const sh = document.getElementById('shape'), pt = document.getElementById('pileType');
+            if (sh) { Array.from(sh.options).forEach(op => { if (op.value === 'square') op.disabled = (m === 'acip'); }); if (m === 'acip') sh.value = 'round'; }
+            if (pt && m === 'acip') { pt.value = 'concrete'; if (typeof togglePileOptions === 'function') togglePileOptions(); }
         }
 
         // ---------- helpers ----------
@@ -503,12 +560,13 @@
 
         // Gather every input into a plain object (also used by headless test harnesses)
         function readInputs() {
-            const pileType = strVal('pileType', 'timber');
+            const acip = strVal('instMethod', 'driven') === 'acip';
+            const pileType = acip ? 'concrete' : strVal('pileType', 'timber');
             return {
                 projName: strVal('projName', ''),
                 P: numVal('P', 0), Hx: numVal('Hx', 0), Hy: numVal('Hy', 0), h: numVal('h', 0),
                 gammaEff: numVal('gamma', 55), phi: numVal('phi', 30),
-                pileType: pileType, shape: strVal('shape', 'square') === 'square' ? 'square' : 'round',
+                pileType: pileType, shape: acip ? 'round' : (strVal('shape', 'square') === 'square' ? 'square' : 'round'), instTol: numVal('instTol', 3),
                 species: strVal('species', 'SP'), sawnGrade: strVal('sawnGrade', 'SP_1'), roundBasis: strVal('roundBasis', 'NDS'), conditioning: strVal('conditioning', 'steam'), loadShare: strVal('loadShare', 'cluster'),
                 fc_prime: numVal('fc_prime', 5000), d: numVal('d_trial', 12),
                 D: numVal('Dld', 0), L: numVal('Lld', 0), Lr: numVal('Lrld', 0), Wv: numVal('Wvld', 0), Wh: numVal('Whld', 0),
@@ -709,7 +767,7 @@
         // Installation method (driven default = no change). Returns the factors pileDesign applies.
         // Sources: FEMA P-55 Vol. II Ch. 13; FEMA 499 FS 12; Kulhawy (1984) K/K0; Meyerhof (1976) bored ½ skin / ⅓ end bearing.
         function installation(inp) {
-            const m = ['pilot', 'augerSand', 'augerConcrete'].indexOf(inp.instMethod) >= 0 ? inp.instMethod : 'driven';
+            const m = ['pilot', 'augerSand', 'augerConcrete', 'acip'].indexOf(inp.instMethod) >= 0 ? inp.instMethod : 'driven';
             const fin = (x, d) => (isFinite(x) ? x : d);
             const d = inp.d, diag = inp.shape === 'square' ? d * Math.SQRT2 : d, minHole = diag + 4;
             const o = { method: m, Kc: inp.Kc, Kt: inp.Kt, NqF: 1, latF: 1, bSoilIn: 0, perFt: 0, tipSf: 0, extraA: 0, gc: 0,
@@ -728,6 +786,17 @@
                 o.latF = fin(inp.instLatSand, 0.67);
                 o.label = 'Augered, sand / native backfill';
                 o.notes = `Skin K = ${o.Kc} (≈ K0, compression and tension); end bearing × ${f2(o.NqF, 3)} (auger-disturbed tip); lateral Kp × ${o.latF} (loose backfill placed under water). No field capacity verification without blow counts.`;
+                return o;
+            }
+            if (m === 'acip') {   // DFI ACIP Manual (1990): grout column = pile; auger flighting >= D less 3% (§2.2.1)
+                const tol = Math.max(0, fin(inp.instTol, 3)) / 100, de = d * (1 - tol);
+                o.holeD = de; o.bSoilIn = de; o.perFt = Math.PI * de / 12; o.tipSf = Math.PI * de * de / 4 / 144; o.extraA = 0;
+                o.gc = fin(inp.instConcWt, 150) / 1000; o.latF = fin(inp.instLatConc, 1.0); o.deltaOv = fin(inp.instDeltaConc, inp.phi); o.scourHole = false;
+                o.label = `Augered cast-in-place (ACIP) grout pile, ${d}" round (D_eff ${f2(de, 2)}" at ${f2(tol * 100, 1)}% auger tolerance)`;
+                o.notes = `Grout–soil interface: K = ${o.Kc}, δ = ${o.deltaOv}°, perimeter π·${f2(de, 2)}" = ${f2(o.perFt)} ft; end bearing × ${f2(o.NqF, 3)} Nq; lateral Kp × ${o.latF}. DFI ACIP Manual: grout ≥ 115% theoretical, ≥ 5 ft grout head, location ±3", plumb 2%, sleeve ≥ 18" where cut-off is above grade. Use the ACIP Optimizer panel for diameter/length/steel.`;
+                if (inp.shape !== 'round') o.warn.push('ACIP piles are round — set Pile Shape to Round.');
+                if (inp.pileType !== 'concrete') o.warn.push('ACIP piles are grout/concrete — set Pile Material to Concrete.');
+                if (d < 12) o.warn.push('IBC 1810.3.5.2.2: uncased cast-in-place elements need a diameter of at least 12".');
                 return o;
             }
             const hD = fin(inp.instHoleD, minHole);
@@ -1445,6 +1514,7 @@
                 <h2>Governing Results</h2>${govTable(res)}
                 <h2>Flood Loads</h2>${floodTable(res.flood)}
                 <h2>Load Combinations</h2>${comboTable(res)}
+                ${typeof lastACIP !== 'undefined' && lastACIP ? renderACIP(lastACIP, true) : ''}
                 <h2>References</h2><ul style="font-size:9pt">
                 <li>ASCE 7-22 §2.4.1 ASD load combinations; §2.4.2 flood loads (1.5Fa V/Coastal A, 0.75Fa A zones); Ch. 5 flood loads (§5.4.4 breaking wave on piles, §5.4.3 hydrodynamic, §5.4.5 impact).</li>
                 <li>FEMA P-55 Coastal Construction Manual, Ch. 8: Hb = 0.78ds, local scour ≈ 2D (Eq. 8.10/8.11 scour), debris impact Eq. 8.9 Fi = W V CD CB CStr (Table 8-3 CD, Table 8-4 CB, CStr 0.2 timber pile).</li><li>ASCE 7-22 Ch. 26–27 directional procedure (Kz Table 26.11-1, Cp Fig. 27.3-1, §27.3.1.1.2 elements below the floor), §29.4 wind on open structures/members (Cf). NDS Table 2.3.2: CD = 2.0 impact (not permitted for members treated with waterborne preservatives to marine retentions — verify treatment).</li>
@@ -1452,8 +1522,300 @@
                 <li>Broms (1964) lateral resistance of piles in cohesionless soil (short free-head pile; max moment depth 0.82√(H/γ'DKp)).</li>
                 <li>API RP 2A-WSD §6.4.2 α method for clay (α = 0.5ψ^-0.5 / 0.5ψ^-0.25), end bearing 9su; Broms (1964) lateral resistance in cohesive soil (9suD, top 1.5D neglected).</li>
                 <li>API RP 2A-WSD Table 6.4.3-1 limiting skin friction and end bearing for sand; β = K·tanδ effective-stress method.</li>
+                ${res.inst && res.inst.method === 'acip' || (typeof lastACIP !== 'undefined' && lastACIP) ? '<li>Deep Foundations Institute, Augered Cast-in-Place Piles Manual — Model Specification &amp; Commentary, 1st ed. (1990): §1.3 sizes/L/D, §2.1.7 grout, §2.2.1 auger tolerance, §2.2.2 pump, §3.1 tolerances, §3.2 adjacent piles, §3.4 load tests, §3.5 grout volume/head, §3.7 cut-off sleeves. FHWA GEC-10 (2010) α / Nc for clay. IBC 2024 §1810.3.1.3, Table 1810.3.2.6, §1810.3.3.1.5, §1810.3.5.2.2.</li>' : ''}
                 ${res.inst && res.inst.method !== 'driven' ? '<li>Installation method: FEMA P-55 (2011) Vol. II Ch. 13 (augered / jetted piles have less capacity than driven); FEMA 499 Fact Sheet 12 (2005); Kulhawy (1984) K ≈ K0 for bored / jetted piles; Meyerhof (1976) bored piles ≈ ½ skin friction and ⅓ end bearing of driven. Lateral factors are engineering judgment, editable in the Installation factors section.</li>' : ''}</ul>
                 <p style="font-size:9pt"><strong>PRELIMINARY.</strong> Loads per pile are user-supplied. Geotechnical values assumed without site borings. Review and seal by a licensed engineer required.</p>`;
+        }
+
+        // ===================== AUGER-CAST (ACIP) PILE OPTIMIZER =====================
+        // Construction / QA considerations: DFI "Augered Cast-in-Place Piles Manual" (Model Specification & Commentary, 1st ed., 1990).
+        // The DFI manual is a construction specification and contains NO capacity equations. Geotechnical capacity here uses
+        // FHWA GEC-10 (2010) for clay (alpha, Nc = 6[1 + 0.2L/D] <= 9, qp <= 80 ksf) and the tool's augered sand method
+        // (beta = K tan(delta), K ~ K0, Meyerhof 1/3 Nq). Structural: IBC 2024 Table 1810.3.2.6 allowable stresses, §1810.3.1.3 mislocation,
+        // §1810.3.5.2.2 uncased diameter/length, §1810.3.3.1.5 uplift FS; ACI 318-19 strength for bending (strain compatibility).
+        let lastACIP = null;
+        const ACIP_BARS = {   // area in², weight plf, nominal dia in, fy ksi
+            '#5': [0.31, 1.043, 0.625, 60], '#6': [0.44, 1.502, 0.75, 60], '#7': [0.60, 2.044, 0.875, 60], '#8': [0.79, 2.670, 1.0, 60],
+            '#9': [1.00, 3.400, 1.128, 60], '#10': [1.27, 4.303, 1.27, 60], '#11': [1.56, 5.313, 1.41, 60],
+            '1" A722': [0.85, 3.01, 1.0, 120], '1-1/4" A722': [1.25, 4.39, 1.25, 120], '1-3/8" A722': [1.58, 5.56, 1.375, 120], '1-3/4" A722': [2.66, 9.23, 1.75, 120] };
+        const ACIP_TYPICAL = { 12: 100, 14: 150, 16: 200, 18: 250 };   // DFI §1.3 commentary: typical US design loads, kips (50/75/100/125 tons)
+
+        function acipParseLayers(txt) {
+            const out = [];
+            String(txt || '').split(/[\n;]+/).forEach(line => {
+                const p = line.split(/[,\s]+/).filter(s => s.length);
+                if (p.length < 5) return;
+                const top = parseFloat(p[0]), bot = parseFloat(p[1]), type = /^c/i.test(p[2]) ? 'clay' : 'sand', s = parseFloat(p[3]), g = parseFloat(p[4]);
+                if ([top, bot, s, g].some(x => !isFinite(x)) || bot <= top) return;
+                out.push(type === 'clay' ? { top, bot, type, su: s, gamma: g } : { top, bot, type, phi: s, gamma: g });
+            });
+            return out.sort((a, b) => a.top - b.top);
+        }
+
+        function acipReadInputs() {
+            const n = (id, d) => numVal(id, d), s = (id, d) => strVal(id, d);
+            const list = s('acipDiams', '12,14,16,18,20,24').split(/[,\s]+/).map(parseFloat).filter(x => isFinite(x) && x > 0);
+            return {
+                P: n('acipP', 10), PDmin: n('acipPD', 4), T: n('acipT', 0), H: n('acipH', 0.5), eH: n('acipE', 2), M0: n('acipM0', 0),
+                windUplift: strVal('acipWind', 'no') === 'yes',
+                stick: n('acipStick', 0), layers: acipParseLayers(s('acipLayers', '0,40,sand,30,110')), dw: n('acipDw', 5),
+                zEx: n('acipZex', 0), zSwell: n('acipZswell', 0), fUp: n('acipFup', 0), latIgnore: n('acipLatIgn', 0),
+                alphaMode: s('acipAlpha', 'gec10'), alphaFix: n('acipAlphaFix', 0.55), excl1D: s('acipExcl1D', 'yes') === 'yes',
+                Ksand: n('acipK', 0.5), NqF: n('acipNqF', 1 / 3),
+                FSs: n('acipFSs', 2.0), FSb: n('acipFSb', 3.0), FSup: n('acipFSup', 3.0), kD: n('acipKD', 0.6), FSlat: n('acipFSlat', 2.5),
+                fc: n('acipFc', 4000), tol: n('acipTol', 3) / 100, cover: n('acipCover', 3), gc: n('acipGc', 140),
+                misloc: n('acipMisloc', 3), mislocTo: s('acipMislocTo', 'cap') === 'pile' ? 'pile' : 'cap', diams: list.length ? list : [12, 14, 16, 18, 20, 24],
+                Lmin: n('acipLmin', 10), Lmax: n('acipLmax', 60), Lstep: Math.max(0.5, n('acipLstep', 1)),
+                spacing: n('acipSpacing', 0), adjK: n('acipAdjK', 4), adjHrs: n('acipAdjHrs', 12),
+                objective: s('acipObj', 'cost'), cGrout: n('acipCgrout', 250), cDrill: n('acipCdrill', 1.5), cSteel: n('acipCsteel', 1.5),
+                cSetup: n('acipCsetup', 150), cSleeve: n('acipCsleeve', 60), nPiles: Math.max(1, Math.round(n('acipN', 1))), cMob: n('acipCmob', 10000),
+                groutFactor: Math.max(1.15, n('acipGF', 1.15)), LDmax: n('acipLDmax', 30)
+            };
+        }
+
+        function acipSoilAt(o, z) {
+            const L = o.layers; if (!L.length) return { type: 'sand', phi: 30, gamma: 110 };
+            for (const l of L) if (z >= l.top && z < l.bot) return l;
+            return z < L[0].top ? L[0] : L[L.length - 1];
+        }
+        function acipSigma(o, z) {   // effective vertical stress, ksf (memoized table at 0.05 ft)
+            const dz = 0.05;
+            if (!o._sig) { o._sig = [0]; let s = 0; for (let i = 1; i <= 4000; i++) { const zz = (i - 0.5) * dz, l = acipSoilAt(o, zz); s += (l.gamma - (zz >= o.dw ? 62.4 : 0)) * dz / 1000; o._sig.push(Math.max(0, s)); } }
+            const i = Math.max(0, Math.min(o._sig.length - 1, Math.round(z / dz)));
+            return o._sig[i];
+        }
+        function acipAlpha(o, su) {   // su ksf; FHWA GEC-10 Eq. 13-8: alpha 0.55 (su/pa <= 1.5), 0.55 - 0.1(su/pa - 1.5) to 2.5
+            if (o.alphaMode === 'fixed') return o.alphaFix;
+            const r = su / 2.116; return r <= 1.5 ? 0.55 : Math.max(0.45, 0.55 - 0.1 * (r - 1.5));
+        }
+        // unit side resistance (ksf) at depth z
+        function acipFs(o, z) {
+            const l = acipSoilAt(o, z);
+            if (l.type === 'clay') { const su = l.su / 1000; return acipAlpha(o, su) * su; }
+            const a = apiSand(l.phi), d = l.phi * Math.PI / 180;
+            return Math.min(o.Ksand * acipSigma(o, z) * Math.tan(d), a.fslim);
+        }
+        function acipSkin(o, Dft, zFrom, zTo) { let Q = 0; const dz = 0.1; for (let z = zFrom + dz / 2; z < zTo; z += dz) Q += acipFs(o, z) * Math.PI * Dft * Math.min(dz, zTo - z + dz / 2); return Q; }
+        function acipTip(o, Dft, L) {
+            const l = acipSoilAt(o, L - 0.01), A = Math.PI * Dft * Dft / 4;
+            if (l.type === 'clay') { const Nc = Math.min(9, 6 * (1 + 0.2 * L / Dft)); return { q: Math.min(Nc * l.su / 1000, 80), Nc, A }; }
+            const a = apiSand(l.phi); return { q: Math.min(a.Nq * acipSigma(o, L), a.qlim) * o.NqF, Nq: a.Nq, A };
+        }
+
+        // circular section nominal moment at P = 0 (ACI 318-19 22.2, Whitney block, strain compatibility); bars on a ring of radius r (in)
+        function acipMn(Din, fc, bars, r, As1, fy) {
+            if (!bars || r <= 0.5) return { Mn: 0, phi: 0.9 };
+            const R = Din / 2, fck = fc / 1000, b1 = Math.max(0.65, Math.min(0.85, 0.85 - 0.05 * (fc - 4000) / 1000)), Es = 29000, ey = fy / Es;
+            const ys = []; for (let i = 0; i < bars; i++) ys.push(r * Math.cos(2 * Math.PI * i / bars + Math.PI / bars));
+            function forces(c) {   // c = NA depth from compression face (y = +R at top)
+                const a = Math.min(b1 * c, 2 * R), yb = R - a;   // concrete compression above y = yb
+                let Cc = 0, Mc = 0; const n = 200;
+                for (let k = 0; k < n; k++) { const y1 = yb + (R - yb) * k / n, y2 = yb + (R - yb) * (k + 1) / n, y = (y1 + y2) / 2; const w = 2 * Math.sqrt(Math.max(0, R * R - y * y)); const dA = w * (y2 - y1); Cc += 0.85 * fck * dA; Mc += 0.85 * fck * dA * y; }
+                let Fs = 0, Ms = 0, et = 0;
+                ys.forEach(y => { const e = 0.003 * (c - (R - y)) / c; let f = Math.max(-fy, Math.min(fy, e * Es)); if (y > yb) f -= 0.85 * fck * (f > 0 ? 1 : 0); Fs += f * As1; Ms += f * As1 * y; et = Math.min(et, e); });
+                return { N: Cc + Fs, M: Mc + Ms, et: -et };
+            }
+            let lo = 0.01, hi = 2 * R;
+            for (let i = 0; i < 60; i++) { const c = (lo + hi) / 2; if (forces(c).N > 0) hi = c; else lo = c; }
+            const f = forces((lo + hi) / 2);
+            const phi = f.et >= 0.005 ? 0.9 : f.et <= ey ? 0.65 : 0.65 + 0.25 * (f.et - ey) / (0.005 - ey);
+            return { Mn: f.M / 12, phi, et: f.et };   // k-ft
+        }
+
+        function acipMnRf(o, Deff, rf) {
+            if (rf.kind !== 'cage') return { Mn: 0, phi: 0.9 };
+            const k = Deff + '|' + rf.id; o._mn = o._mn || {};
+            return o._mn[k] || (o._mn[k] = acipMn(Deff, o.fc, rf.n, rf.r, ACIP_BARS[rf.bar][0], ACIP_BARS[rf.bar][3]));
+        }
+        function acipReinfOptions(o, Din) {
+            const opts = [{ id: 'none', kind: 'none', label: 'No full-length steel (top dowel 1-#6 x 10 ft)', As: 0, n: 0, bar: '#6' }];
+            ['#6', '#7', '#8', '#9', '#10', '#11', '1" A722', '1-1/4" A722', '1-3/8" A722', '1-3/4" A722'].forEach(b => opts.push({ id: 'c' + b, kind: 'center', label: `Single center bar ${b}${/A722/.test(b) ? ' (Gr 150 threaded, thru hollow stem)' : ' Gr 60'}`, As: ACIP_BARS[b][0], n: 1, bar: b }));
+            [4, 5, 6, 8].forEach(nb => ['#5', '#6', '#7', '#8'].forEach(b => {
+                const r = Din / 2 - o.cover - 0.375 - ACIP_BARS[b][2] / 2;
+                if (2 * r >= 4) opts.push({ id: `k${nb}${b}`, kind: 'cage', label: `Cage ${nb}-${b} Gr 60, #3 ties @ 12", ${o.cover}" clear`, As: nb * ACIP_BARS[b][0], n: nb, bar: b, r });
+            }));
+            return opts;
+        }
+
+        function acipGeo(o, Din, L) {
+            const key = Din + '|' + L; o._geo = o._geo || {}; if (o._geo[key]) return o._geo[key];
+            const Deff = Din * (1 - o.tol), Dft = Deff / 12;
+            const zTop = Math.max(0, o.zEx), bot1D = o.excl1D && acipSoilAt(o, L - 0.01).type === 'clay' ? Dft : 0;
+            const g = { Qs: Math.max(0, acipSkin(o, Dft, zTop, L - bot1D)), tip: acipTip(o, Dft, L),
+                        Qsu: Math.max(0, acipSkin(o, Dft, Math.max(zTop, o.zSwell), L - bot1D)) };
+            return (o._geo[key] = g);
+        }
+        function acipCheck(o, Din, L, rf) {
+            const Deff = Din * (1 - o.tol), Dft = Deff / 12, Dnom = Din / 12;
+            const A = Math.PI * Dft * Dft / 4, Anom = Math.PI * Dnom * Dnom / 4, W = o.gc / 1000 * Anom * (L + o.stick);
+            const geo = acipGeo(o, Din, L), Qs = geo.Qs, tip = geo.tip, Qb = tip.q * tip.A;
+            const Qa = Qs / o.FSs + Qb / o.FSb, Pc = o.P + W;
+            // uplift: applied T + swell grip U on the pile over 0..zSwell; resistance = kD(PDmin + W) + skin below max(zEx, zSwell) / FSup
+            const U = o.fUp / 1000 * Math.PI * Dnom * Math.max(0, o.zSwell);
+            const Qsu = geo.Qsu;
+            const FSup = o.windUplift ? Math.min(o.FSup, 2.0) : o.FSup;
+            const Rup = o.kD * (o.PDmin + W) + Qsu / FSup, Dup = o.T + U;
+            // steel tension (service): at the bottom of the swell zone / pile head
+            const Wabove = o.gc / 1000 * Anom * (Math.max(0, o.zSwell) + o.stick);
+            const Treq = Math.max(o.T, o.T + U - o.kD * (o.PDmin + Wabove));
+            const fsAllow = Math.min(0.5 * ACIP_BARS[rf.bar][3], o.windUplift ? 40 : 30);
+            const Tcap = rf.kind === 'none' ? 0 : rf.As * fsAllow;
+            // structural compression (IBC Table 1810.3.2.6): 0.3 f'c on net grout + 0.4fy <= 30 ksi on bars
+            const AgIn = Math.PI * Deff * Deff / 4, Pstr = 0.3 * o.fc / 1000 * (AgIn - rf.As) + Math.min(0.4 * ACIP_BARS[rf.bar][3], 30) * (rf.kind === 'none' ? 0 : rf.As);
+            // lateral (Broms short / long free-head), soil below max(1.5D, latIgnore) for clay, below latIgnore for sand
+            const lat = acipLateral(o, Dft, L, rf, Deff);
+            // flexure: service moment (lateral + mislocation e = 3 in, IBC 1810.3.1.3 / DFI 3.1) x 1.6 vs phi Mn
+            const Mmis = o.mislocTo === 'pile' ? o.P * o.misloc / 12 : 0, Mserv = lat.Mmax + Mmis;
+            const mn = acipMnRf(o, Deff, rf);
+            const phiMn = mn.phi * mn.Mn;
+            // test pile (DFI §3.4: reload to failure or 3 x design; steel/grout must carry the max test load)
+            const Pn = 0.85 * o.fc / 1000 * (AgIn - rf.As) + ACIP_BARS[rf.bar][3] * (rf.kind === 'none' ? 0 : rf.As);
+            const ratios = {
+                comp: Pc / Math.max(Qa, 1e-9), uplift: Dup > 0 ? Dup / Math.max(Rup, 1e-9) : 0,
+                tension: Treq > 1e-6 ? Treq / Math.max(Tcap, 1e-9) : 0, struct: (o.P) / Math.max(Pstr, 1e-9),
+                lateral: lat.ratio, flexure: acipFlex(o, lat, Mmis, Mserv, phiMn, AgIn, Deff),
+                testPile: 3 * o.P / Math.max(Pn, 1e-9),
+                slender: (L / (Din / 12)) / Math.max(o.LDmax || 30, 1)
+            };
+            const ok = Object.keys(ratios).every(k => ratios[k] <= 1.0 + 1e-9);
+            // quantities & cost
+            const Vcy = Anom * (L + o.stick) / 27, VminCy = o.groutFactor * Vcy;
+            const steelLen = rf.kind === 'none' ? 10 : L + o.stick + 1.5;
+            const tiesLb = rf.kind === 'cage' ? Math.ceil(steelLen) * (Math.PI * (2 * rf.r + 0.625) / 12) * 0.376 : 0;
+            const steelLb = (rf.kind === 'none' ? ACIP_BARS['#6'][1] * 10 : rf.n * ACIP_BARS[rf.bar][1] * steelLen) + tiesLb;
+            const sleeve = o.stick > 0 ? Math.max(1.5, o.stick + 0.5) : 0;
+            const cost = o.cSetup + o.cDrill * Din * L + o.cGrout * VminCy + o.cSteel * steelLb + (sleeve > 0 ? o.cSleeve : 0);
+            return { D: Din, Deff, L, rf, W, Qs, Qb, tip, Qa, Pc, U, Qsu, FSup, Rup, Dup, Treq, Tcap, fsAllow, Pstr, Pn, lat, Mmis, Mserv, phiMn, mn,
+                     ratios, ok, Vcy, VminCy, steelLb, steelLen, sleeve, cost, LD: L / (Din / 12) };
+        }
+
+        // flexure: lateral moment needs a cage (1.6 M <= phi Mn). Mislocation alone: plain grout section OK if no net tension (P/A >= M/S).
+        function acipFlex(o, lat, Mmis, Mserv, phiMn, AgIn, Deff) {
+            if (lat.Mmax > 0.05) return 1.6 * Mserv / Math.max(phiMn, 1e-9);
+            if (Mmis <= 0) return 0;
+            const S = Math.PI * Math.pow(Deff, 3) / 32, ft = Mmis * 12 / S - o.P / AgIn;
+            if (ft <= 0) return 0;
+            return phiMn > 0 ? 1.6 * Mmis / phiMn : 1.0 + ft;   // net tension and no cage -> fail
+        }
+        function acipLateral(o, Dft, L, rf, Deff) {
+            if (!(o.H > 0) && !(o.M0 > 0)) return { ratio: 0, Mmax: 0, Hu: Infinity, mode: '—' };
+            const zLat = Math.max(0, o.latIgnore), Lr = Math.max(0.01, L - zLat), H = Math.max(o.H, 1e-6);
+            const e = o.eH + zLat + o.M0 / H;    // free length to the top of resisting soil (+ head moment as eccentricity)
+            const zMid = zLat + Lr / 2, l = acipSoilAt(o, zMid);
+            const My = acipMnRf(o, Deff, rf).Mn;   // nominal yield moment for the Broms long-pile mode (0 if unreinforced -> short pile only, flexure check governs)
+            if (l.type === 'clay') {
+                let su = 0, k = 0; for (let z = zLat + 1.5 * Dft; z < L; z += 0.1) { su += acipSoilAt(o, z).su / 1000; k++; } su = k ? su / k : l.su / 1000;
+                const Le = Lr; let lo = 0, hi = 500;
+                for (let i = 0; i < 80; i++) { const h = (lo + hi) / 2, f = h / (9 * su * Dft), M = h * (e + 1.5 * Dft + 0.5 * f), g = Math.sqrt(M / (2.25 * su * Dft)); if (1.5 * Dft + f + g > Le) hi = h; else lo = h; }
+                let Hu = lo, mode = 'short (Broms clay)';
+                if (My > 0) { let a = 0, b = 500; for (let i = 0; i < 80; i++) { const h = (a + b) / 2, f = h / (9 * su * Dft); if (h * (e + 1.5 * Dft + 0.5 * f) > My) b = h; else a = h; } if (a < Hu) { Hu = a; mode = 'long (Broms clay, My)'; } }
+                const f = H / (9 * su * Dft), Mmax = H * (e - o.M0 / H + 1.5 * Dft + 0.5 * f) + o.M0;
+                return { ratio: o.FSlat * H / Math.max(Hu, 1e-9), Hu, Mmax, mode, su };
+            }
+            const g = Math.max(0.01, (l.gamma - (zMid >= o.dw ? 62.4 : 0)) / 1000), phiR = l.phi * Math.PI / 180, Kp = (1 + Math.sin(phiR)) / (1 - Math.sin(phiR));
+            let Hu = 0.5 * g * Dft * Math.pow(Lr, 3) * Kp / (e + Lr), mode = 'short (Broms sand)';
+            if (My > 0) { let a = 0, b = 500; for (let i = 0; i < 80; i++) { const h = (a + b) / 2; if (h * (e + 0.54 * Math.sqrt(h / (g * Dft * Kp))) > My) b = h; else a = h; } if (a < Hu) { Hu = a; mode = 'long (Broms sand, My)'; } }
+            const f = 0.82 * Math.sqrt(H / (g * Dft * Kp)), Mmax = H * (e - o.M0 / H + 0.67 * f) + o.M0;
+            return { ratio: o.FSlat * H / Math.max(Hu, 1e-9), Hu, Mmax, mode, Kp };
+        }
+
+        function acipOptimize(o) {
+            const perD = [], warn = [];
+            if (!o.layers.length) warn.push('No soil layers parsed — enter lines as top,bottom,clay|sand,su(psf)|φ(deg),γ(pcf).');
+            o.diams.forEach(Din => {
+                if (Din < 12) { perD.push({ D: Din, best: null, why: 'IBC 1810.3.5.2.2: uncased cast-in-place elements need D ≥ 12"' }); return; }
+                const opts = acipReinfOptions(o, Din);
+                let best = null, gov = null;
+                for (let L = o.Lmin; L <= o.Lmax + 1e-9; L += o.Lstep) {
+                    for (const rf of opts) {
+                        const c = acipCheck(o, Din, L, rf);
+                        if (c.ok) { const key = o.objective === 'volume' ? c.VminCy : c.cost; if (!best || key < best.key - 1e-9) best = Object.assign(c, { key }); }
+                        else if (!gov || Math.max(...Object.values(c.ratios)) < Math.max(...Object.values(gov.ratios))) gov = c;
+                    }
+                }
+                let why = '';
+                if (!best && gov) { const k = Object.keys(gov.ratios).reduce((a, b) => gov.ratios[a] > gov.ratios[b] ? a : b); why = `no length ≤ ${o.Lmax} ft passes; closest: L ${gov.L} ft, ${gov.rf.label}, governing ${k} ${f2(gov.ratios[k])}`; }
+                perD.push({ D: Din, best, gov, why });
+            });
+            const ok = perD.filter(p => p.best).sort((a, b) => a.best.key - b.best.key);
+            const best = ok.length ? ok[0].best : null;
+            const notes = best ? acipNotes(o, best) : [];
+            return { o, perD, best, warn, notes };
+        }
+
+        // DFI manual considerations applied to the selected pile (section refs = DFI ACIP Manual 1990)
+        function acipNotes(o, b) {
+            const n = [], Din = b.D, Dft = Din / 12, inc5 = o.groutFactor * Math.PI * Dft * Dft / 4 * 5 / 27;
+            const typ = ACIP_TYPICAL[Din];
+            if (typ && o.P > typ) n.push(`DFI §1.3: ${Din}" ACIP piles are typically used up to ${typ} k (${typ / 2} tons); design load ${f2(o.P, 1)} k exceeds it — confirm with the pile contractor.`);
+            if (Din > 18) n.push('DFI §1.3: 20"–24" diameters are "becoming more common" in the US (30"–36" overseas) — confirm local rig availability.');
+            if (b.LD > 30) n.push(`IBC 1810.3.5.2.2: L/D = ${f2(b.LD, 1)} > 30 — permitted only with RDP direct supervision of design and installation and a compliance report (DFI §1.3: L/D > 50 is common but needs experienced design and installation).`);
+            n.push(`DFI §2.2.1: auger flighting ≥ specified diameter less 3% (6% area) — capacity and grout stress computed on D_eff = ${f2(b.Deff, 2)}" (tolerance ${f2(o.tol * 100, 1)}%); inspector checks auger diameter daily.`);
+            n.push(`DFI §3.5.6/3.5.7: grout placed ≥ ${f2(o.groutFactor * 100, 0)}% of theoretical volume — theoretical ${f2(b.Vcy, 2)} cy, minimum ${f2(b.VminCy, 2)} cy per pile; ≥ ${f2(inc5, 3)} cy in every 5-ft increment or re-drill 10 ft (or to the bottom) and regrout; keep ≥ 5 ft grout head on the flights (10 ft or L/4 often specified); if pumping stops, re-drill ≥ 5 ft below the auger tip.`);
+            n.push(`DFI §2.1.7: design 28-day grout strength f'c = ${o.fc} psi (cement, sand, water, optional fly ash per ASTM C618 & fluidifier); ${o.fc >= 4000 ? 'f\'c ≥ 4,000 psi — DFI §1.5.1b: do not start production until the contractor demonstrates the mix (trial-mix or prior-project lab tests). ' : ''}Six 2" cubes per day (2 @ 7 d, 2 @ 28 d, 2 reserve), ASTM C109 (C942 restrained if expansive); flow cone with 3/4" opening, 10–25 s typical (CRD-C79 / ASTM C939 modified) on each batch; mix ≥ 1 min; hold ≤ 2.5 h below 70 °F / ≤ 2 h to 100 °F; no grout placed above 100 °F; ACI 305/306 protection.`);
+            n.push(`DFI §2.2.2: positive-displacement grout pump ≥ 350 psi with a pressure gauge in view of the operator (2nd gauge at the rig if required), calibrated volume per stroke and a stroke counter.`);
+            n.push(`DFI §2.1.6/2.1.9: ${b.rf.kind === 'cage' ? `cage ${b.rf.label} with ${o.cover}" clear, tied with circular ties/spirals, bars tied to a point at the bottom, placed into fluid grout immediately after grouting` : b.rf.kind === 'center' ? `${b.rf.label}: centralizers (plastic cap / "football" / wire) and more than one on long bars, or placed through the hollow stem before grouting (no centralizer)` : 'top dowel only (most ACIP projects need only a single bar or dowel at the top)'}; ASTM A615 Gr 60 (A722 for high-strength threaded bars, splice per manufacturer); ACI 315 detailing. Note the manual's caution that placing steel after grouting violated the 1987 BOCA code — confirm current code (IBC 1810.3.9.4) and the building official.`);
+            n.push(`DFI §3.1 / IBC 1810.3.1.3: location ±3", plumb within 2%, cut-off ±3" — ${o.mislocTo === 'pile' ? `mislocation moment P·${o.misloc}" = ${f2(b.Mmis, 2)} k-ft taken by the pile` : `mislocation (${o.misloc}") to be resisted by the cap / superstructure (not by the pile)`}.`);
+            const sAdj = Math.ceil(o.adjK * Dft);
+            n.push(`DFI §3.2: do not install piles within ${sAdj} ft c/c (${o.adjK} D) of a pile placed less than ${o.adjHrs} h earlier (initial set)${o.spacing > 0 && o.spacing < sAdj ? ` — the ${o.spacing} ft spacing is inside this zone: sequence the work over several days` : ''}.`);
+            n.push(`DFI §3.3/3.4: probe piles if the method is unproven on the site; load test per ASTM D1143 (compression), reload to failure or 3 × design (${f2(3 * o.P, 1)} k) — test pile structural capacity Pn ${f2(b.Pn, 1)} k ≥ 3P OK; ${o.T > 0 || b.U > 0 ? `uplift per ASTM D3689 (or monitor the reaction piles), ` : ''}${o.H > 0 ? 'lateral per ASTM D3966, ' : ''}test piles not part of the permanent foundation.`);
+            n.push('DFI §3.5.2–3.5.5: advance the auger continuously without removing excess soil (limit rotations per foot in running sands below water); refusal = < 1 ft/min; plugged auger tip; at start of grouting lift 6"–12" then re-drill to tip; withdraw while rotating in 6"–12" increments; augers > 40 ft need a middle guide; leads marked at 1-ft intervals.');
+            n.push('DFI §3.6: obstructions (< 1 ft/min) — complete the pile to that depth; EOR decides on added adjacent piles.');
+            if (o.stick > 0) n.push(`DFI §3.7: cut-off ${f2(o.stick, 2)} ft above grade — place a sleeve/casing ≥ 18" long (metal "can" or form, left in place if metal) around the pile top; used ${f2(b.sleeve, 2)} ft.`);
+            else n.push('DFI §3.7: cut off square at the cut-off elevation (dip fresh grout or chip hardened grout); screen the pile top for soil.');
+            n.push('DFI §1.2/1.5/4.1: contractor and supervisor ≥ 3 yr method-specific experience; submit equipment data, grout mix, numbered pile layout and test frame; installation record for each pile within 3 days (location, diameter, tip & butt elevations, grout volume by pump strokes, steel, unusual events); EOR-furnished inspector.');
+            return n;
+        }
+
+        function acipSVG(b, o) {
+            const W = 360, Hs = 420, top = 40, grade = 40 + Math.max(0, b.lat ? 0 : 0);
+            const Ltot = b.L + o.stick, sc = (Hs - 90) / Math.max(Ltot, 1), x0 = 150, wpx = Math.max(14, Math.min(60, b.D * 2));
+            const yTop = top, yG = top + o.stick * sc, yTip = yG + b.L * sc, ySw = yG + Math.max(0, o.zSwell) * sc, yEx = yG + Math.max(0, o.zEx) * sc;
+            const mk = '<defs><marker id="acipArr" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>';
+            const dim = (x, y1, y2, t) => `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="#000" stroke-width="1" marker-start="url(#acipArr)" marker-end="url(#acipArr)"/><text x="${x + 6}" y="${(y1 + y2) / 2 + 4}" font-size="11" font-family="Arial">${t}</text>`;
+            let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hs}" viewBox="0 0 ${W} ${Hs}" style="background:#fff;border:1px solid #ccc">${mk}`;
+            if (o.zSwell > 0) s += `<rect x="20" y="${yG}" width="${W - 40}" height="${ySw - yG}" fill="#f6e3c9"/><text x="24" y="${ySw - 4}" font-size="10" font-family="Arial">swell / no-uplift-credit zone</text>`;
+            s += `<line x1="10" y1="${yG}" x2="${W - 10}" y2="${yG}" stroke="#6b4" stroke-width="2"/><text x="12" y="${yG - 4}" font-size="11" font-family="Arial">GRADE</text>`;
+            s += `<rect x="${x0 - wpx / 2}" y="${yTop}" width="${wpx}" height="${yTip - yTop}" fill="#ccc" stroke="#000"/>`;
+            if (b.rf.kind === 'cage') s += `<line x1="${x0 - wpx / 2 + 4}" y1="${yTop + 4}" x2="${x0 - wpx / 2 + 4}" y2="${yTip - 4}" stroke="#a00"/><line x1="${x0 + wpx / 2 - 4}" y1="${yTop + 4}" x2="${x0 + wpx / 2 - 4}" y2="${yTip - 4}" stroke="#a00"/>`;
+            if (b.rf.kind === 'center') s += `<line x1="${x0}" y1="${yTop + 4}" x2="${x0}" y2="${yTip - 4}" stroke="#a00" stroke-width="2"/>`;
+            if (o.stick > 0) s += `<rect x="${x0 - wpx / 2 - 3}" y="${yTop}" width="${wpx + 6}" height="${Math.max(6, b.sleeve * sc)}" fill="none" stroke="#06c" stroke-dasharray="3,2"/>`;
+            s += dim(x0 + wpx / 2 + 40, yG, yTip, `L = ${f2(b.L, 1)} ft`);
+            if (o.stick > 0) s += dim(x0 + wpx / 2 + 40, yTop, yG, `${f2(o.stick, 2)} ft`);
+            if (o.zEx > 0) s += dim(40, yG, yEx, `no skin ${f2(o.zEx, 1)} ft`);
+            s += `<line x1="${x0 - wpx / 2}" y1="${yTip + 22}" x2="${x0 + wpx / 2}" y2="${yTip + 22}" stroke="#000" marker-start="url(#acipArr)" marker-end="url(#acipArr)"/><text x="${x0 - 30}" y="${yTip + 38}" font-size="11" font-family="Arial">D = ${b.D}" ACIP</text>`;
+            if (o.H > 0) s += `<line x1="${x0 - wpx / 2 - 60}" y1="${yTop + 8}" x2="${x0 - wpx / 2 - 2}" y2="${yTop + 8}" stroke="#c00" stroke-width="2" marker-end="url(#acipArr)"/><text x="${x0 - wpx / 2 - 60}" y="${yTop + 2}" font-size="11" font-family="Arial">H ${f2(o.H, 2)} k</text>`;
+            s += `<line x1="${x0}" y1="${top - 34}" x2="${x0}" y2="${yTop - 2}" stroke="#c00" stroke-width="2" marker-end="url(#acipArr)"/><text x="${x0 + 6}" y="${top - 22}" font-size="11" font-family="Arial">P ${f2(o.P, 2)} k</text>`;
+            return s + '</svg>';
+        }
+
+        function renderACIP(r, forSheet) {
+            if (!r) return '';
+            const o = r.o, b = r.best;
+            const rows = r.perD.map(p => p.best ? `<tr${p.best === b ? ' class="ok"' : ''}><td>${p.D}"</td><td>${f2(p.best.L, 1)}</td><td style="text-align:left">${p.best.rf.label}</td><td>${f2(p.best.Qa, 1)} / ${f2(p.best.Pc, 1)}</td><td>${p.best.Dup > 0 ? f2(p.best.Rup, 1) + ' / ' + f2(p.best.Dup, 1) : '—'}</td><td>${f2(p.best.VminCy, 2)}</td><td>${f2(p.best.steelLb, 0)}</td><td>$${f2(p.best.cost, 0)}</td></tr>`
+                : `<tr class="fail"><td>${p.D}"</td><td colspan="7" style="text-align:left">${p.why}</td></tr>`).join('');
+            let h = `<h2>Auger-Cast (ACIP) Pile Optimizer — method: augered cast-in-place grout pile (DFI ACIP Manual 1990 + FHWA GEC-10 / tool β method)</h2>`;
+            if (r.warn.length) h += `<p style="color:#b00">${r.warn.join('<br>')}</p>`;
+            h += `<p>Objective: minimum ${o.objective === 'volume' ? 'grout volume' : 'cost per pile'}; D candidates ${o.diams.join(', ')}"; L ${o.Lmin}–${o.Lmax} ft step ${o.Lstep}; P ${o.P} k, PD,min ${o.PDmin} k, T ${o.T} k, H ${o.H} k @ ${o.eH} ft, M0 ${o.M0} k-ft; swell grip ${o.fUp} psf over ${o.zSwell} ft; no skin above ${o.zEx} ft; FS side/base/uplift/lateral ${o.FSs}/${o.FSb}/${o.windUplift ? Math.min(o.FSup, 2) : o.FSup}/${o.FSlat}; f'c ${o.fc} psi.</p>`;
+            h += `<table class="combo"><tr><th>D</th><th>L (ft)</th><th>Reinforcing</th><th>Qa / P+W (k)</th><th>R / T+U (k)</th><th>Grout min (cy)</th><th>Steel (lb)</th><th>Cost/pile</th></tr>${rows}</table>`;
+            if (b) {
+                const rt = b.ratios, cell = (k, t) => `<td class="${rt[k] > 1 ? 'fail' : 'ok'}">${t} ${f2(rt[k])}</td>`;
+                h += `<p><span class="badge ok">OPTIMUM: ${b.D}" ACIP × ${f2(b.L, 1)} ft — ${b.rf.label}</span> &nbsp; ${o.nPiles} piles: grout ${f2(b.VminCy * o.nPiles, 1)} cy, steel ${f2(b.steelLb * o.nPiles, 0)} lb, piles $${f2(b.cost * o.nPiles, 0)} + mobilization $${f2(o.cMob, 0)} = $${f2(b.cost * o.nPiles + o.cMob, 0)}</p>`;
+                h += `<table class="combo"><tr><th>Comp. (geo)</th><th>Uplift</th><th>Steel tension</th><th>Grout/steel axial</th><th>Lateral (${b.lat.mode})</th><th>Flexure 1.6M/φMn</th><th>Test pile 3P/Pn</th><th>L/D ÷ limit</th></tr><tr>${cell('comp', '')}${cell('uplift', '')}${cell('tension', '')}${cell('struct', '')}${cell('lateral', '')}${cell('flexure', '')}${cell('testPile', '')}${cell('slender', '')}</tr></table>`;
+                h += `<p style="font-size:0.85em">Qs ${f2(b.Qs, 2)} k (skin from ${f2(Math.max(0, o.zEx), 1)} ft${o.excl1D ? ', bottom 1D excluded in clay' : ''}), Qb ${f2(b.Qb, 2)} k (q ${f2(b.tip.q, 1)} ksf${b.tip.Nc ? ', Nc ' + f2(b.tip.Nc, 2) : ''}), W ${f2(b.W, 2)} k; uplift R = ${o.kD}(PD + W) + ${f2(b.Qsu, 2)}/${b.FSup}; steel T ${f2(b.Treq, 2)} k vs ${f2(b.Tcap, 2)} k (${f2(b.fsAllow, 0)} ksi, IBC Tbl 1810.3.2.6); axial ${f2(o.P, 1)} vs ${f2(b.Pstr, 1)} k (0.3f'c); M = ${f2(b.lat.Mmax, 2)} lateral + ${f2(b.Mmis, 2)} mislocation k-ft vs φMn ${f2(b.phiMn, 2)} k-ft; L/D ${f2(b.LD, 1)}.</p>`;
+                h += `<div>${acipSVG(b, o)}</div>`;
+                h += `<h3>DFI ACIP Manual considerations applied</h3><ul style="font-size:0.85em">${r.notes.map(x => '<li>' + x + '</li>').join('')}</ul>`;
+            }
+            h += `<p style="font-size:0.8em">Capacity basis is NOT from the DFI manual (it has no design equations): clay α per FHWA GEC-10 (α 0.55, reduced for su/pa > 1.5), Nc = 6(1 + 0.2L/D) ≤ 9, q ≤ 80 ksf; sand β = K·tanφ (K ${o.Ksand}) ≤ API limit, end bearing ${f2(o.NqF, 3)} × API Nq. IBC 1810.3.3.1.4 limits uncased shaft resistance to 500 psf unless a geotechnical investigation or load test supports more. Unit costs are editable placeholders, not bids.</p>`;
+            return h;
+        }
+
+        function runACIP() {
+            const o = acipReadInputs();
+            lastACIP = acipOptimize(o);
+            const el = document.getElementById('acipOut'); if (el) el.innerHTML = renderACIP(lastACIP);
+            try { calculate(); } catch (e) { }
+            return lastACIP;
         }
 
         // Run once on load with defaults
